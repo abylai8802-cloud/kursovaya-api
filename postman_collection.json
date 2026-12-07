@@ -1,0 +1,1475 @@
+{
+  "info": {
+    "name": "Личные финансы · Вариант 5",
+    "description": "Заполните seedUserPassword и seedAdminPassword в локальном окружении. Запускайте запросы по порядку. Для каждого прогона регистрируется новый пользователь.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:3000"
+    },
+    {
+      "key": "seedUserPassword",
+      "value": ""
+    },
+    {
+      "key": "seedAdminPassword",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Описание проекта",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            ""
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "const v = key => pm.collectionVariables.get(key);",
+              "pm.test(\"Описание проекта\", () => {",
+              "  pm.expect(pm.response.code === 200).to.equal(true);",
+              "  pm.expect(!JSON.stringify(b).includes('\"passwordHash\"')).to.equal(true);",
+              "  pm.expect(b.status === 'ok' && !!b.routes.transactions).to.equal(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Состояние API",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "health"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "const v = key => pm.collectionVariables.get(key);",
+              "pm.test(\"Состояние API\", () => {",
+              "  pm.expect(pm.response.code === 200).to.equal(true);",
+              "  pm.expect(!JSON.stringify(b).includes('\"passwordHash\"')).to.equal(true);",
+              "  pm.expect(b.status === 'ok' && !!b.name).to.equal(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Регистрация с попыткой назначить admin",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/register",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "register"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{newEmail}}\",\n  \"name\": \"Демо\",\n  \"password\": \"{{newPassword}}\",\n  \"role\": \"admin\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const suffix = Date.now() + '-' + Math.random().toString(36).slice(2);",
+              "pm.collectionVariables.set('newEmail', 'demo-' + suffix + '@example.test');",
+              "pm.collectionVariables.set('newPassword', pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "const v = key => pm.collectionVariables.get(key);",
+              "pm.test(\"Регистрация с попыткой назначить admin\", () => {",
+              "  pm.expect(pm.response.code === 201).to.equal(true);",
+              "  pm.expect(!JSON.stringify(b).includes('\"passwordHash\"')).to.equal(true);",
+              "  pm.expect(b.user.role === 'user' && !!b.accessToken).to.equal(true);",
+              "});",
+              "pm.collectionVariables.set('userToken', b.accessToken);",
+              "pm.collectionVariables.set('owner', b.user.id);",
+              "pm.collectionVariables.set('email', b.user.email);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Повторная регистрация",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/register",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "register"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"name\": \"Демо\",\n  \"password\": \"{{newPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "const v = key => pm.collectionVariables.get(key);",
+              "pm.test(\"Повторная регистрация\", () => {",
+              "  pm.expect(pm.response.code === 409).to.equal(true);",
+              "  pm.expect(!JSON.stringify(b).includes('\"passwordHash\"')).to.equal(true);",
+              "  pm.expect(typeof b.error?.message === 'string').to.equal(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Вход тестового пользователя",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "login"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"user@example.test\",\n  \"password\": \"{{seedUserPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "const v = key => pm.collectionVariables.get(key);",
+              "pm.test(\"Вход тестового пользователя\", () => {",
+              "  pm.expect(pm.response.code === 200).to.equal(true);",
+              "  pm.expect(!JSON.stringify(b).includes('\"passwordHash\"')).to.equal(true);",
+              "  pm.expect(b.user.role === 'user').to.equal(true);",
+              "});",
+              "pm.collectionVariables.set('seedToken', b.accessToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Вход администратора",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "login"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"admin@example.test\",\n  \"password\": \"{{seedAdminPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "const v = key => pm.collectionVariables.get(key);",
+              "pm.test(\"Вход администратора\", () => {",
+              "  pm.expect(pm.response.code === 200).to.equal(true);",
+              "  pm.expect(!JSON.stringify(b).includes('\"passwordHash\"')).to.equal(true);",
+              "  pm.expect(b.user.role === 'admin').to.equal(true);",
+              "});",
+              "pm.collectionVariables.set('adminToken', b.accessToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Гость без токена",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/transactions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "transactions"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "const v = key => pm.collectionVariables.get(key);",
+              "pm.test(\"Гость без токена\", () => {",
+              "  pm.expect(pm.response.code === 401).to.equal(true);",
+              "  pm.expect(!JSON.stringify(b).includes('\"passwordHash\"')).to.equal(true);",
+              "  pm.expect(typeof b.error?.message === 'string').to.equal(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Общая история с правами user",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/transactions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "admin",
+            "transactions"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "const v = key => pm.collectionVariables.get(key);",
+              "pm.test(\"Общая история с правами user\", () => {",
+              "  pm.expect(pm.response.code === 403).to.equal(true);",
+              "  pm.expect(!JSON.stringify(b).includes('\"passwordHash\"')).to.equal(true);",
+              "  pm.expect(typeof b.error?.message === 'string').to.equal(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Открытие счёта",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/accounts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "accounts"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Учебная карта\",\n  \"currency\": \"KZT\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "const v = key => pm.collectionVariables.get(key);",
+              "pm.test(\"Открытие счёта\", () => {",
+              "  pm.expect(pm.response.code === 201).to.equal(true);",
+              "  pm.expect(!JSON.stringify(b).includes('\"passwordHash\"')).to.equal(true);",
+              "  pm.expect(b.balance === '0' && b.userId === Number(v('owner'))).to.equal(true);",
+              "});",
+              "pm.collectionVariables.set('accountId', b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Список счетов",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/accounts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "accounts"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "const v = key => pm.collectionVariables.get(key);",
+              "pm.test(\"Список счетов\", () => {",
+              "  pm.expect(pm.response.code === 200).to.equal(true);",
+              "  pm.expect(!JSON.stringify(b).includes('\"passwordHash\"')).to.equal(true);",
+              "  pm.expect(b.length === 1 && b[0].id === Number(v('accountId'))).to.equal(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Создание категории расходов",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/categories",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "categories"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Еда\",\n  \"type\": \"expense\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "const v = key => pm.collectionVariables.get(key);",
+              "pm.test(\"Создание категории расходов\", () => {",
+              "  pm.expect(pm.response.code === 201).to.equal(true);",
+              "  pm.expect(!JSON.stringify(b).includes('\"passwordHash\"')).to.equal(true);",
+              "  pm.expect(b.type === 'expense').to.equal(true);",
+              "});",
+              "pm.collectionVariables.set('categoryId', b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Категории расходов",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/categories?type=expense",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "categories"
+          ],
+          "query": [
+            {
+              "key": "type",
+              "value": "expense"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "const v = key => pm.collectionVariables.get(key);",
+              "pm.test(\"Категории расходов\", () => {",
+              "  pm.expect(pm.response.code === 200).to.equal(true);",
+              "  pm.expect(!JSON.stringify(b).includes('\"passwordHash\"')).to.equal(true);",
+              "  pm.expect(b.length === 1 && b[0].id === Number(v('categoryId'))).to.equal(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Категория по ID",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/categories/{{categoryId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "categories",
+            "{{categoryId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "const v = key => pm.collectionVariables.get(key);",
+              "pm.test(\"Категория по ID\", () => {",
+              "  pm.expect(pm.response.code === 200).to.equal(true);",
+              "  pm.expect(!JSON.stringify(b).includes('\"passwordHash\"')).to.equal(true);",
+              "  pm.expect(b.id === Number(v('categoryId'))).to.equal(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Запись расхода",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/transactions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "transactions"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": \"1000.00\",\n  \"accountId\": {{accountId}},\n  \"categoryId\": {{categoryId}},\n  \"date\": \"2026-11-15\",\n  \"description\": \"Обед\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "const v = key => pm.collectionVariables.get(key);",
+              "pm.test(\"Запись расхода\", () => {",
+              "  pm.expect(pm.response.code === 201).to.equal(true);",
+              "  pm.expect(!JSON.stringify(b).includes('\"passwordHash\"')).to.equal(true);",
+              "  pm.expect(b.amount === '1000' && b.category.type === 'expense' && b.account.balance === '-1000').to.equal(true);",
+              "});",
+              "pm.collectionVariables.set('transactionId', b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Баланс после расхода",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/accounts/{{accountId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "accounts",
+            "{{accountId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "const v = key => pm.collectionVariables.get(key);",
+              "pm.test(\"Баланс после расхода\", () => {",
+              "  pm.expect(pm.response.code === 200).to.equal(true);",
+              "  pm.expect(!JSON.stringify(b).includes('\"passwordHash\"')).to.equal(true);",
+              "  pm.expect(b.balance === '-1000').to.equal(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Операция по ID",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/transactions/{{transactionId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "transactions",
+            "{{transactionId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "const v = key => pm.collectionVariables.get(key);",
+              "pm.test(\"Операция по ID\", () => {",
+              "  pm.expect(pm.response.code === 200).to.equal(true);",
+              "  pm.expect(!JSON.stringify(b).includes('\"passwordHash\"')).to.equal(true);",
+              "  pm.expect(b.id === Number(v('transactionId')) && b.account.id === Number(v('accountId'))).to.equal(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "История за день с фильтром expense",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/transactions?dateFrom=2026-11-15&dateTo=2026-11-15&type=expense",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "transactions"
+          ],
+          "query": [
+            {
+              "key": "dateFrom",
+              "value": "2026-11-15"
+            },
+            {
+              "key": "dateTo",
+              "value": "2026-11-15"
+            },
+            {
+              "key": "type",
+              "value": "expense"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "const v = key => pm.collectionVariables.get(key);",
+              "pm.test(\"История за день с фильтром expense\", () => {",
+              "  pm.expect(pm.response.code === 200).to.equal(true);",
+              "  pm.expect(!JSON.stringify(b).includes('\"passwordHash\"')).to.equal(true);",
+              "  pm.expect(b.length === 1 && b[0].id === Number(v('transactionId'))).to.equal(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "История за другой период",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/transactions?dateTo=2026-11-14",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "transactions"
+          ],
+          "query": [
+            {
+              "key": "dateTo",
+              "value": "2026-11-14"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "const v = key => pm.collectionVariables.get(key);",
+              "pm.test(\"История за другой период\", () => {",
+              "  pm.expect(pm.response.code === 200).to.equal(true);",
+              "  pm.expect(!JSON.stringify(b).includes('\"passwordHash\"')).to.equal(true);",
+              "  pm.expect(b.length === 0).to.equal(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Чужая операция по ID",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{seedToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/transactions/{{transactionId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "transactions",
+            "{{transactionId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "const v = key => pm.collectionVariables.get(key);",
+              "pm.test(\"Чужая операция по ID\", () => {",
+              "  pm.expect(pm.response.code === 404).to.equal(true);",
+              "  pm.expect(!JSON.stringify(b).includes('\"passwordHash\"')).to.equal(true);",
+              "  pm.expect(typeof b.error?.message === 'string').to.equal(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Отрицательная сумма",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/transactions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "transactions"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": \"-1.00\",\n  \"accountId\": {{accountId}},\n  \"categoryId\": {{categoryId}},\n  \"date\": \"2026-11-15\",\n  \"description\": \"Обед\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "const v = key => pm.collectionVariables.get(key);",
+              "pm.test(\"Отрицательная сумма\", () => {",
+              "  pm.expect(pm.response.code === 400).to.equal(true);",
+              "  pm.expect(!JSON.stringify(b).includes('\"passwordHash\"')).to.equal(true);",
+              "  pm.expect(typeof b.error?.message === 'string').to.equal(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Обратный диапазон дат",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/transactions?dateFrom=2026-11-16&dateTo=2026-11-15",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "transactions"
+          ],
+          "query": [
+            {
+              "key": "dateFrom",
+              "value": "2026-11-16"
+            },
+            {
+              "key": "dateTo",
+              "value": "2026-11-15"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "const v = key => pm.collectionVariables.get(key);",
+              "pm.test(\"Обратный диапазон дат\", () => {",
+              "  pm.expect(pm.response.code === 400).to.equal(true);",
+              "  pm.expect(!JSON.stringify(b).includes('\"passwordHash\"')).to.equal(true);",
+              "  pm.expect(typeof b.error?.message === 'string').to.equal(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Передача userId в теле",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/transactions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "transactions"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": \"1000.00\",\n  \"accountId\": {{accountId}},\n  \"categoryId\": {{categoryId}},\n  \"date\": \"2026-11-15\",\n  \"description\": \"Обед\",\n  \"userId\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "const v = key => pm.collectionVariables.get(key);",
+              "pm.test(\"Передача userId в теле\", () => {",
+              "  pm.expect(pm.response.code === 400).to.equal(true);",
+              "  pm.expect(!JSON.stringify(b).includes('\"passwordHash\"')).to.equal(true);",
+              "  pm.expect(typeof b.error?.message === 'string').to.equal(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Исправление суммы расхода",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/transactions/{{transactionId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "transactions",
+            "{{transactionId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": \"750.25\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "const v = key => pm.collectionVariables.get(key);",
+              "pm.test(\"Исправление суммы расхода\", () => {",
+              "  pm.expect(pm.response.code === 200).to.equal(true);",
+              "  pm.expect(!JSON.stringify(b).includes('\"passwordHash\"')).to.equal(true);",
+              "  pm.expect(b.amount === '750.25' && b.account.balance === '-750.25').to.equal(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Баланс после исправления",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/accounts/{{accountId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "accounts",
+            "{{accountId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "const v = key => pm.collectionVariables.get(key);",
+              "pm.test(\"Баланс после исправления\", () => {",
+              "  pm.expect(pm.response.code === 200).to.equal(true);",
+              "  pm.expect(!JSON.stringify(b).includes('\"passwordHash\"')).to.equal(true);",
+              "  pm.expect(b.balance === '-750.25').to.equal(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Удаление своей операции",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/transactions/{{transactionId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "transactions",
+            "{{transactionId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "const v = key => pm.collectionVariables.get(key);",
+              "pm.test(\"Удаление своей операции\", () => {",
+              "  pm.expect(pm.response.code === 200).to.equal(true);",
+              "  pm.expect(!JSON.stringify(b).includes('\"passwordHash\"')).to.equal(true);",
+              "  pm.expect(b.id === Number(v('transactionId'))).to.equal(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Баланс после удаления",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/accounts/{{accountId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "accounts",
+            "{{accountId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "const v = key => pm.collectionVariables.get(key);",
+              "pm.test(\"Баланс после удаления\", () => {",
+              "  pm.expect(pm.response.code === 200).to.equal(true);",
+              "  pm.expect(!JSON.stringify(b).includes('\"passwordHash\"')).to.equal(true);",
+              "  pm.expect(b.balance === '0').to.equal(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Карточка удалённой операции",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/transactions/{{transactionId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "transactions",
+            "{{transactionId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "const v = key => pm.collectionVariables.get(key);",
+              "pm.test(\"Карточка удалённой операции\", () => {",
+              "  pm.expect(pm.response.code === 404).to.equal(true);",
+              "  pm.expect(!JSON.stringify(b).includes('\"passwordHash\"')).to.equal(true);",
+              "  pm.expect(typeof b.error?.message === 'string').to.equal(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Создание категории доходов",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/categories",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "categories"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Премия\",\n  \"type\": \"income\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "const v = key => pm.collectionVariables.get(key);",
+              "pm.test(\"Создание категории доходов\", () => {",
+              "  pm.expect(pm.response.code === 201).to.equal(true);",
+              "  pm.expect(!JSON.stringify(b).includes('\"passwordHash\"')).to.equal(true);",
+              "});",
+              "pm.collectionVariables.set('incomeId', b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Запись дохода",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/transactions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "transactions"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": \"250.50\",\n  \"accountId\": {{accountId}},\n  \"categoryId\": {{incomeId}},\n  \"date\": \"2026-11-15\",\n  \"description\": \"Премия\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "const v = key => pm.collectionVariables.get(key);",
+              "pm.test(\"Запись дохода\", () => {",
+              "  pm.expect(pm.response.code === 201).to.equal(true);",
+              "  pm.expect(!JSON.stringify(b).includes('\"passwordHash\"')).to.equal(true);",
+              "  pm.expect(b.account.balance === '250.5').to.equal(true);",
+              "});",
+              "pm.collectionVariables.set('incomeTx', b.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Общая история администратора",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/transactions?type=income",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "admin",
+            "transactions"
+          ],
+          "query": [
+            {
+              "key": "type",
+              "value": "income"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "const v = key => pm.collectionVariables.get(key);",
+              "pm.test(\"Общая история администратора\", () => {",
+              "  pm.expect(pm.response.code === 200).to.equal(true);",
+              "  pm.expect(!JSON.stringify(b).includes('\"passwordHash\"')).to.equal(true);",
+              "  pm.expect(b.some(row => row.id === Number(v('incomeTx'))) && b.every(row => row.category.type === 'income')).to.equal(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Удаление администратором",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/transactions/{{incomeTx}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "admin",
+            "transactions",
+            "{{incomeTx}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "const v = key => pm.collectionVariables.get(key);",
+              "pm.test(\"Удаление администратором\", () => {",
+              "  pm.expect(pm.response.code === 200).to.equal(true);",
+              "  pm.expect(!JSON.stringify(b).includes('\"passwordHash\"')).to.equal(true);",
+              "  pm.expect(b.id === Number(v('incomeTx'))).to.equal(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Баланс после административного удаления",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/accounts/{{accountId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "accounts",
+            "{{accountId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "const v = key => pm.collectionVariables.get(key);",
+              "pm.test(\"Баланс после административного удаления\", () => {",
+              "  pm.expect(pm.response.code === 200).to.equal(true);",
+              "  pm.expect(!JSON.stringify(b).includes('\"passwordHash\"')).to.equal(true);",
+              "  pm.expect(b.balance === '0').to.equal(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  user
+  admin
+}
+
+enum CategoryType {
+  income
+  expense
+}
+
+model User {
+  id           Int           @id @default(autoincrement())
+  email        String        @unique
+  name         String
+  role         Role          @default(user)
+  passwordHash String
+  accounts     Account[]
+  categories   Category[]
+  transactions Transaction[]
+}
+
+model Account {
+  id           Int           @id @default(autoincrement())
+  name         String
+  balance      Decimal       @default(0) @db.Decimal(18, 2)
+  currency     String        @db.VarChar(3)
+  userId       Int
+  user         User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  transactions Transaction[]
+
+  @@unique([id, userId])
+}
+
+model Category {
+  id           Int           @id @default(autoincrement())
+  name         String
+  type         CategoryType
+  userId       Int
+  user         User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  transactions Transaction[]
+
+  @@unique([id, userId])
+}
+
+model Transaction {
+  id          Int      @id @default(autoincrement())
+  amount      Decimal  @db.Decimal(18, 2)
+  description String?
+  date        DateTime @db.Date
+  accountId   Int
+  categoryId  Int
+  userId      Int
+  user        User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  account     Account  @relation(fields: [accountId, userId], references: [id, userId], onDelete: Restrict, onUpdate: Restrict)
+  category    Category @relation(fields: [categoryId, userId], references: [id, userId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([userId, date])
+}

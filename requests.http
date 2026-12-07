@@ -1,0 +1,544 @@
+# JetBrains HTTP Client. Выберите окружение local (см. README), затем Run All Requests.
+@baseUrl = http://127.0.0.1:3000
+
+### Описание проекта (200)
+GET {{baseUrl}}/
+
+> {%
+  const b = response.body;
+  const v = key => client.global.get(key);
+  client.test("Описание проекта", () => {
+    client.assert(response.status === 200);
+    client.assert(!JSON.stringify(b).includes('"passwordHash"'));
+    client.assert(b.status === 'ok' && !!b.routes.transactions);
+  });
+%}
+
+### Состояние API (200)
+GET {{baseUrl}}/api/health
+
+> {%
+  const b = response.body;
+  const v = key => client.global.get(key);
+  client.test("Состояние API", () => {
+    client.assert(response.status === 200);
+    client.assert(!JSON.stringify(b).includes('"passwordHash"'));
+    client.assert(b.status === 'ok' && !!b.name);
+  });
+%}
+
+### Регистрация с попыткой назначить admin (201)
+< {%
+  const suffix = Date.now() + "-" + Math.random().toString(36).slice(2);
+  client.global.set("newEmail", "demo-" + suffix + "@example.test");
+  client.global.set("newPassword", "demo-" + suffix);
+%}
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "{{newEmail}}",
+  "name": "Демо",
+  "password": "{{newPassword}}",
+  "role": "admin"
+}
+
+> {%
+  const b = response.body;
+  const v = key => client.global.get(key);
+  client.test("Регистрация с попыткой назначить admin", () => {
+    client.assert(response.status === 201);
+    client.assert(!JSON.stringify(b).includes('"passwordHash"'));
+    client.assert(b.user.role === 'user' && !!b.accessToken);
+  });
+  client.global.set('userToken', String(b.accessToken));
+  client.global.set('owner', String(b.user.id));
+  client.global.set('email', String(b.user.email));
+%}
+
+### Повторная регистрация (409)
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "name": "Демо",
+  "password": "{{newPassword}}"
+}
+
+> {%
+  const b = response.body;
+  const v = key => client.global.get(key);
+  client.test("Повторная регистрация", () => {
+    client.assert(response.status === 409);
+    client.assert(!JSON.stringify(b).includes('"passwordHash"'));
+    client.assert(typeof b.error?.message === 'string');
+  });
+%}
+
+### Вход тестового пользователя (200)
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "user@example.test",
+  "password": "{{seedUserPassword}}"
+}
+
+> {%
+  const b = response.body;
+  const v = key => client.global.get(key);
+  client.test("Вход тестового пользователя", () => {
+    client.assert(response.status === 200);
+    client.assert(!JSON.stringify(b).includes('"passwordHash"'));
+    client.assert(b.user.role === 'user');
+  });
+  client.global.set('seedToken', String(b.accessToken));
+%}
+
+### Вход администратора (200)
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@example.test",
+  "password": "{{seedAdminPassword}}"
+}
+
+> {%
+  const b = response.body;
+  const v = key => client.global.get(key);
+  client.test("Вход администратора", () => {
+    client.assert(response.status === 200);
+    client.assert(!JSON.stringify(b).includes('"passwordHash"'));
+    client.assert(b.user.role === 'admin');
+  });
+  client.global.set('adminToken', String(b.accessToken));
+%}
+
+### Гость без токена (401)
+GET {{baseUrl}}/api/transactions
+
+> {%
+  const b = response.body;
+  const v = key => client.global.get(key);
+  client.test("Гость без токена", () => {
+    client.assert(response.status === 401);
+    client.assert(!JSON.stringify(b).includes('"passwordHash"'));
+    client.assert(typeof b.error?.message === 'string');
+  });
+%}
+
+### Общая история с правами user (403)
+GET {{baseUrl}}/api/admin/transactions
+Authorization: Bearer {{userToken}}
+
+> {%
+  const b = response.body;
+  const v = key => client.global.get(key);
+  client.test("Общая история с правами user", () => {
+    client.assert(response.status === 403);
+    client.assert(!JSON.stringify(b).includes('"passwordHash"'));
+    client.assert(typeof b.error?.message === 'string');
+  });
+%}
+
+### Открытие счёта (201)
+POST {{baseUrl}}/api/accounts
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "name": "Учебная карта",
+  "currency": "KZT"
+}
+
+> {%
+  const b = response.body;
+  const v = key => client.global.get(key);
+  client.test("Открытие счёта", () => {
+    client.assert(response.status === 201);
+    client.assert(!JSON.stringify(b).includes('"passwordHash"'));
+    client.assert(b.balance === '0' && b.userId === Number(v('owner')));
+  });
+  client.global.set('accountId', String(b.id));
+%}
+
+### Список счетов (200)
+GET {{baseUrl}}/api/accounts
+Authorization: Bearer {{userToken}}
+
+> {%
+  const b = response.body;
+  const v = key => client.global.get(key);
+  client.test("Список счетов", () => {
+    client.assert(response.status === 200);
+    client.assert(!JSON.stringify(b).includes('"passwordHash"'));
+    client.assert(b.length === 1 && b[0].id === Number(v('accountId')));
+  });
+%}
+
+### Создание категории расходов (201)
+POST {{baseUrl}}/api/categories
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "name": "Еда",
+  "type": "expense"
+}
+
+> {%
+  const b = response.body;
+  const v = key => client.global.get(key);
+  client.test("Создание категории расходов", () => {
+    client.assert(response.status === 201);
+    client.assert(!JSON.stringify(b).includes('"passwordHash"'));
+    client.assert(b.type === 'expense');
+  });
+  client.global.set('categoryId', String(b.id));
+%}
+
+### Категории расходов (200)
+GET {{baseUrl}}/api/categories?type=expense
+Authorization: Bearer {{userToken}}
+
+> {%
+  const b = response.body;
+  const v = key => client.global.get(key);
+  client.test("Категории расходов", () => {
+    client.assert(response.status === 200);
+    client.assert(!JSON.stringify(b).includes('"passwordHash"'));
+    client.assert(b.length === 1 && b[0].id === Number(v('categoryId')));
+  });
+%}
+
+### Категория по ID (200)
+GET {{baseUrl}}/api/categories/{{categoryId}}
+Authorization: Bearer {{userToken}}
+
+> {%
+  const b = response.body;
+  const v = key => client.global.get(key);
+  client.test("Категория по ID", () => {
+    client.assert(response.status === 200);
+    client.assert(!JSON.stringify(b).includes('"passwordHash"'));
+    client.assert(b.id === Number(v('categoryId')));
+  });
+%}
+
+### Запись расхода (201)
+POST {{baseUrl}}/api/transactions
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "amount": "1000.00",
+  "accountId": {{accountId}},
+  "categoryId": {{categoryId}},
+  "date": "2026-11-15",
+  "description": "Обед"
+}
+
+> {%
+  const b = response.body;
+  const v = key => client.global.get(key);
+  client.test("Запись расхода", () => {
+    client.assert(response.status === 201);
+    client.assert(!JSON.stringify(b).includes('"passwordHash"'));
+    client.assert(b.amount === '1000' && b.category.type === 'expense' && b.account.balance === '-1000');
+  });
+  client.global.set('transactionId', String(b.id));
+%}
+
+### Баланс после расхода (200)
+GET {{baseUrl}}/api/accounts/{{accountId}}
+Authorization: Bearer {{userToken}}
+
+> {%
+  const b = response.body;
+  const v = key => client.global.get(key);
+  client.test("Баланс после расхода", () => {
+    client.assert(response.status === 200);
+    client.assert(!JSON.stringify(b).includes('"passwordHash"'));
+    client.assert(b.balance === '-1000');
+  });
+%}
+
+### Операция по ID (200)
+GET {{baseUrl}}/api/transactions/{{transactionId}}
+Authorization: Bearer {{userToken}}
+
+> {%
+  const b = response.body;
+  const v = key => client.global.get(key);
+  client.test("Операция по ID", () => {
+    client.assert(response.status === 200);
+    client.assert(!JSON.stringify(b).includes('"passwordHash"'));
+    client.assert(b.id === Number(v('transactionId')) && b.account.id === Number(v('accountId')));
+  });
+%}
+
+### История за день с фильтром expense (200)
+GET {{baseUrl}}/api/transactions?dateFrom=2026-11-15&dateTo=2026-11-15&type=expense
+Authorization: Bearer {{userToken}}
+
+> {%
+  const b = response.body;
+  const v = key => client.global.get(key);
+  client.test("История за день с фильтром expense", () => {
+    client.assert(response.status === 200);
+    client.assert(!JSON.stringify(b).includes('"passwordHash"'));
+    client.assert(b.length === 1 && b[0].id === Number(v('transactionId')));
+  });
+%}
+
+### История за другой период (200)
+GET {{baseUrl}}/api/transactions?dateTo=2026-11-14
+Authorization: Bearer {{userToken}}
+
+> {%
+  const b = response.body;
+  const v = key => client.global.get(key);
+  client.test("История за другой период", () => {
+    client.assert(response.status === 200);
+    client.assert(!JSON.stringify(b).includes('"passwordHash"'));
+    client.assert(b.length === 0);
+  });
+%}
+
+### Чужая операция по ID (404)
+GET {{baseUrl}}/api/transactions/{{transactionId}}
+Authorization: Bearer {{seedToken}}
+
+> {%
+  const b = response.body;
+  const v = key => client.global.get(key);
+  client.test("Чужая операция по ID", () => {
+    client.assert(response.status === 404);
+    client.assert(!JSON.stringify(b).includes('"passwordHash"'));
+    client.assert(typeof b.error?.message === 'string');
+  });
+%}
+
+### Отрицательная сумма (400)
+POST {{baseUrl}}/api/transactions
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "amount": "-1.00",
+  "accountId": {{accountId}},
+  "categoryId": {{categoryId}},
+  "date": "2026-11-15",
+  "description": "Обед"
+}
+
+> {%
+  const b = response.body;
+  const v = key => client.global.get(key);
+  client.test("Отрицательная сумма", () => {
+    client.assert(response.status === 400);
+    client.assert(!JSON.stringify(b).includes('"passwordHash"'));
+    client.assert(typeof b.error?.message === 'string');
+  });
+%}
+
+### Обратный диапазон дат (400)
+GET {{baseUrl}}/api/transactions?dateFrom=2026-11-16&dateTo=2026-11-15
+Authorization: Bearer {{userToken}}
+
+> {%
+  const b = response.body;
+  const v = key => client.global.get(key);
+  client.test("Обратный диапазон дат", () => {
+    client.assert(response.status === 400);
+    client.assert(!JSON.stringify(b).includes('"passwordHash"'));
+    client.assert(typeof b.error?.message === 'string');
+  });
+%}
+
+### Передача userId в теле (400)
+POST {{baseUrl}}/api/transactions
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "amount": "1000.00",
+  "accountId": {{accountId}},
+  "categoryId": {{categoryId}},
+  "date": "2026-11-15",
+  "description": "Обед",
+  "userId": 1
+}
+
+> {%
+  const b = response.body;
+  const v = key => client.global.get(key);
+  client.test("Передача userId в теле", () => {
+    client.assert(response.status === 400);
+    client.assert(!JSON.stringify(b).includes('"passwordHash"'));
+    client.assert(typeof b.error?.message === 'string');
+  });
+%}
+
+### Исправление суммы расхода (200)
+PATCH {{baseUrl}}/api/transactions/{{transactionId}}
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "amount": "750.25"
+}
+
+> {%
+  const b = response.body;
+  const v = key => client.global.get(key);
+  client.test("Исправление суммы расхода", () => {
+    client.assert(response.status === 200);
+    client.assert(!JSON.stringify(b).includes('"passwordHash"'));
+    client.assert(b.amount === '750.25' && b.account.balance === '-750.25');
+  });
+%}
+
+### Баланс после исправления (200)
+GET {{baseUrl}}/api/accounts/{{accountId}}
+Authorization: Bearer {{userToken}}
+
+> {%
+  const b = response.body;
+  const v = key => client.global.get(key);
+  client.test("Баланс после исправления", () => {
+    client.assert(response.status === 200);
+    client.assert(!JSON.stringify(b).includes('"passwordHash"'));
+    client.assert(b.balance === '-750.25');
+  });
+%}
+
+### Удаление своей операции (200)
+DELETE {{baseUrl}}/api/transactions/{{transactionId}}
+Authorization: Bearer {{userToken}}
+
+> {%
+  const b = response.body;
+  const v = key => client.global.get(key);
+  client.test("Удаление своей операции", () => {
+    client.assert(response.status === 200);
+    client.assert(!JSON.stringify(b).includes('"passwordHash"'));
+    client.assert(b.id === Number(v('transactionId')));
+  });
+%}
+
+### Баланс после удаления (200)
+GET {{baseUrl}}/api/accounts/{{accountId}}
+Authorization: Bearer {{userToken}}
+
+> {%
+  const b = response.body;
+  const v = key => client.global.get(key);
+  client.test("Баланс после удаления", () => {
+    client.assert(response.status === 200);
+    client.assert(!JSON.stringify(b).includes('"passwordHash"'));
+    client.assert(b.balance === '0');
+  });
+%}
+
+### Карточка удалённой операции (404)
+GET {{baseUrl}}/api/transactions/{{transactionId}}
+Authorization: Bearer {{userToken}}
+
+> {%
+  const b = response.body;
+  const v = key => client.global.get(key);
+  client.test("Карточка удалённой операции", () => {
+    client.assert(response.status === 404);
+    client.assert(!JSON.stringify(b).includes('"passwordHash"'));
+    client.assert(typeof b.error?.message === 'string');
+  });
+%}
+
+### Создание категории доходов (201)
+POST {{baseUrl}}/api/categories
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "name": "Премия",
+  "type": "income"
+}
+
+> {%
+  const b = response.body;
+  const v = key => client.global.get(key);
+  client.test("Создание категории доходов", () => {
+    client.assert(response.status === 201);
+    client.assert(!JSON.stringify(b).includes('"passwordHash"'));
+  });
+  client.global.set('incomeId', String(b.id));
+%}
+
+### Запись дохода (201)
+POST {{baseUrl}}/api/transactions
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "amount": "250.50",
+  "accountId": {{accountId}},
+  "categoryId": {{incomeId}},
+  "date": "2026-11-15",
+  "description": "Премия"
+}
+
+> {%
+  const b = response.body;
+  const v = key => client.global.get(key);
+  client.test("Запись дохода", () => {
+    client.assert(response.status === 201);
+    client.assert(!JSON.stringify(b).includes('"passwordHash"'));
+    client.assert(b.account.balance === '250.5');
+  });
+  client.global.set('incomeTx', String(b.id));
+%}
+
+### Общая история администратора (200)
+GET {{baseUrl}}/api/admin/transactions?type=income
+Authorization: Bearer {{adminToken}}
+
+> {%
+  const b = response.body;
+  const v = key => client.global.get(key);
+  client.test("Общая история администратора", () => {
+    client.assert(response.status === 200);
+    client.assert(!JSON.stringify(b).includes('"passwordHash"'));
+    client.assert(b.some(row => row.id === Number(v('incomeTx'))) && b.every(row => row.category.type === 'income'));
+  });
+%}
+
+### Удаление администратором (200)
+DELETE {{baseUrl}}/api/admin/transactions/{{incomeTx}}
+Authorization: Bearer {{adminToken}}
+
+> {%
+  const b = response.body;
+  const v = key => client.global.get(key);
+  client.test("Удаление администратором", () => {
+    client.assert(response.status === 200);
+    client.assert(!JSON.stringify(b).includes('"passwordHash"'));
+    client.assert(b.id === Number(v('incomeTx')));
+  });
+%}
+
+### Баланс после административного удаления (200)
+GET {{baseUrl}}/api/accounts/{{accountId}}
+Authorization: Bearer {{userToken}}
+
+> {%
+  const b = response.body;
+  const v = key => client.global.get(key);
+  client.test("Баланс после административного удаления", () => {
+    client.assert(response.status === 200);
+    client.assert(!JSON.stringify(b).includes('"passwordHash"'));
+    client.assert(b.balance === '0');
+  });
+%}
