@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Личные финансы</title><link rel="stylesheet" href="./style.css"><script type="module" src="./client.js"></script></head>
+<body>
+<header><strong><span aria-hidden="true">₸</span> Личные финансы</strong><button id="logout" hidden>Выйти</button></header>
+<main>
+  <section id="entry"><h1>Личный кабинет</h1><p>Войдите, чтобы посмотреть остаток на счёте и записать покупку.</p>
+    <form id="login"><label>Электронная почта<input name="email" type="email" autocomplete="username" required></label>
+    <label>Пароль<input name="password" type="password" autocomplete="current-password" required></label><button>Войти</button></form>
+  </section>
+  <section id="desk" hidden><h1>Мои финансы</h1>
+    <div class="grid"><div class="balance"><label>Мой счёт<select id="account"></select></label><p>Доступный остаток</p><output id="balance"></output></div>
+    <form id="expense"><h2>Записать расход</h2><label>Категория<select name="category" required></select></label>
+    <div class="pair"><label>Сумма<input name="amount" inputmode="decimal" placeholder="750,25" pattern="[0-9]+([.,][0-9]{1,2})?" required></label>
+    <label>Дата<input name="date" type="date" required></label></div>
+    <label>Описание<input name="description" placeholder="Например, обед"></label><button>Добавить расход</button></form></div>
+    <h2>История счёта</h2><ul id="history"></ul>
+  </section>
+  <p role="status" id="status"></p>
+</main></body></html>
